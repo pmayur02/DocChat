@@ -69,6 +69,8 @@ def generateAnswer(question,context):
     ],
     }
     response = requests.post(API_URL, headers=headers, json=payload)
+    print(response.json())
+
     
     if not response.json()["choices"][0]["message"]["content"]:
         HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Something went wrong!")
