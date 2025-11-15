@@ -1,5 +1,10 @@
 import os
 from PyPDF2 import PdfReader
+from sentence_transformers import SentenceTransformer
+import chromadb
+import requests
+from app.config import API_URL,headers
+from fastapi import HTTPException, status
 
 def createPath(folderPath,fileName):
     newPath = os.path.join(folderPath,fileName)
@@ -15,7 +20,7 @@ def extractedTextFromPDF(filePath:str):
     return extractedText.strip()
 
 
-def splitText(text, chunk_size=500):
+def splitText(text, chunk_size=200):
     words = text.split()
     chunks = []
     current_chunk = []
@@ -30,3 +35,44 @@ def splitText(text, chunk_size=500):
         chunks.append(" ".join(current_chunk))
 
     return chunks
+
+
+# convert chunks to embeddings (create embeddings)
+
+model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2",device="cpu")
+
+def getEmbeddings(textChunks):
+    return model.encode(textChunks).tolist()
+
+
+# create or get chromadbCollection
+
+chromaClient = chromadb.PersistentClient(path="app/vectorStore")
+
+def getCollection(name ="documents"):
+    return chromaClient.get_or_create_collection(
+        name=name,
+        metadata= {"hnsw:space" : "cosine"}
+    )
+
+
+def generateAnswer(question,context):
+    prompt = f"Use the context to answer the question.\n\nContext:\n{context}\n\nQuestion: {question}\nAnswer:"
+
+    payload = {
+        "model":"meta-llama/Llama-3.1-8B-Instruct:novita",
+        "messages":[
+        {
+            "role": "user",
+            "content": prompt
+        }
+    ],
+    }
+    response = requests.post(API_URL, headers=headers, json=payload)
+    
+    if not response.json()["choices"][0]["message"]["content"]:
+        HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Something went wrong!")
+
+    answer = response.json()["choices"][0]["message"]["content"]
+    
+    return {"answer": answer}
