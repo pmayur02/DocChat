@@ -1,12 +1,13 @@
 fastapi==0.121.0
 uvicorn[standard]==0.38.0
 sentence-transformers==2.5.1
-chromadb==0.4.24
+chromadb==0.5.3
 PyPDF2
 requests
 python-dotenv
 python-multipart
 transformers==4.53.0
+numpy==1.26.4
 
 # Windows (local machine)
 torch==2.1.0; platform_system == "Windows"
